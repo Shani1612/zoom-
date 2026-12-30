@@ -509,6 +509,9 @@
                 </svg>
                 <span>נקה היסטוריית שיחה</span>
             </button>
+            <button id="btn-ai-settings" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 transition flex items-center gap-2.5 text-[13.5px] font-medium text-white">
+                <span>הגדרת חיבור AI</span>
+            </button>
             <button id="btn-reset-timer" class="w-full px-3 py-2.5 rounded-xl hover:bg-white/10 transition flex items-center gap-2.5 text-[13.5px] font-medium text-white">
                 <svg class="w-4 h-4 text-white/80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -582,6 +585,18 @@
                     <button id="name-cancel" class="flex-1 bg-[#3c4043] hover:bg-[#4b4f53] text-white font-medium text-sm py-2.5 rounded-xl transition">ביטול</button>
                 </div>
             </div>
+        </div>
+
+        <div id="ai-key-modal" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-5" dir="rtl">
+            <form id="ai-key-form" class="w-full max-w-xs bg-[#28292c] border border-white/10 rounded-3xl p-5 shadow-2xl">
+                <h3 class="text-white font-semibold text-lg mb-2">חיבור לשיחת AI</h3>
+                <p class="text-sm text-white/70 leading-relaxed mb-4">כדי לקבל תשובות אמיתיות, צריך מפתח Gemini API. המפתח נשמר רק בלשונית הזו ונשלח ישירות ל-Google; אל תשתף אותו ושים לב שמפתח API עשוי לחייב את החשבון שלך.</p>
+                <input id="ai-key-input" type="password" autocomplete="off" class="w-full bg-[#1a1b1d] border border-white/15 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-[#e8d474] mb-4" placeholder="מפתח Gemini API">
+                <div class="flex items-center gap-2">
+                    <button type="submit" class="flex-1 bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium text-sm py-2.5 rounded-xl transition">שמור והתחבר</button>
+                    <button type="button" id="ai-key-cancel" class="flex-1 bg-[#3c4043] hover:bg-[#4b4f53] text-white font-medium text-sm py-2.5 rounded-xl transition">ביטול</button>
+                </div>
+            </form>
         </div>
 
         <!-- Call Ended Overlay -->
@@ -670,6 +685,8 @@
         let facingMode = 'user';
         let recognition = null;
         let isListening = false;
+        let voiceModeOn = false;
+        let toastTimeout = null;
 
         // DOM Elements
         const callTimerEl = document.getElementById('call-timer');
@@ -688,13 +705,95 @@
         const moreMenu = document.getElementById('more-menu');
         const autoSimIndicator = document.getElementById('auto-sim-indicator');
         const toastEl = document.getElementById('toast');
+        const userWebcam = document.getElementById('user-webcam');
+        const userPlaceholder = document.getElementById('user-placeholder');
+        const cameraStatusHint = document.getElementById('camera-status-hint');
+        const btnCamera = document.getElementById('btn-camera');
+        const iconCamOn = document.getElementById('icon-cam-on');
+        const iconCamOff = document.getElementById('icon-cam-off');
+        const aiKeyModal = document.getElementById('ai-key-modal');
+        const aiKeyInput = document.getElementById('ai-key-input');
+
+        function showToast(message) {
+            toastEl.textContent = message;
+            toastEl.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toastEl.classList.add('hidden'), 3000);
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                callSeconds++;
+                callTimerEl.textContent = formatTime(callSeconds);
+            }, 1000);
+        }
+
+        function openAIKeyModal() {
+            aiKeyInput.value = sessionStorage.getItem('gemini-api-key') || '';
+            aiKeyModal.classList.remove('hidden');
+            moreMenu.classList.add('hidden');
+            setTimeout(() => aiKeyInput.focus(), 80);
+        }
+
+        function updateCamButtonUI() {
+            iconCamOn.classList.toggle('hidden', isCameraOn);
+            iconCamOff.classList.toggle('hidden', !isCameraOn);
+            btnCamera.classList.toggle('bg-[#ea4335]', isCameraOn);
+            btnCamera.classList.toggle('bg-[#2d2e30]', !isCameraOn);
+            cameraStatusHint.classList.toggle('hidden', isCameraOn);
+        }
+
+        async function startWebcam() {
+            if (!navigator.mediaDevices?.getUserMedia) {
+                showToast('הדפדפן לא תומך במצלמה או שהאתר לא מאובטח');
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode },
+                    audio: false
+                });
+                if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+                currentStream = stream;
+                userWebcam.srcObject = stream;
+                userWebcam.classList.toggle('transform', facingMode === 'user');
+                userWebcam.classList.toggle('-scale-x-100', facingMode === 'user');
+                userWebcam.classList.remove('hidden');
+                userPlaceholder.classList.add('hidden');
+                isCameraOn = true;
+                updateCamButtonUI();
+            } catch (error) {
+                showToast(error.name === 'NotAllowedError' ? 'צריך לאשר גישה למצלמה בדפדפן' : 'לא ניתן להפעיל את המצלמה');
+            }
+        }
+
+        function stopWebcam() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+            userWebcam.srcObject = null;
+            userWebcam.classList.add('hidden');
+            userPlaceholder.classList.remove('hidden');
+            isCameraOn = false;
+            updateCamButtonUI();
+        }
 
         /**
-         * Gemini API Call with exponential backoff
+         * Send the conversation to Gemini using the key stored for this tab.
          */
-        async function callGeminiAPI(prompt, systemInstruction, retries = 3, delay = 1000) {
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        async function callGeminiAPI(prompt, systemInstruction) {
+            const apiKey = sessionStorage.getItem('gemini-api-key');
+            if (!apiKey) throw new Error('Gemini API key is not configured');
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
 
             const payload = {
                 contents: [
@@ -706,26 +805,16 @@
                 }
             };
 
-            try {
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                if (!response.ok) {
-                    throw new Error(`HTTP error ${response.status}`);
-                }
-                const result = await response.json();
-                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!text) throw new Error("Empty response from Gemini");
-                return text.trim();
-            } catch (err) {
-                if (retries > 0) {
-                    await new Promise(res => setTimeout(res, delay));
-                    return callGeminiAPI(prompt, systemInstruction, retries - 1, delay * 2);
-                }
-                throw err;
-            }
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) throw new Error(`Gemini API request failed (${response.status})`);
+            const result = await response.json();
+            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error('Gemini returned no response text');
+            return text.trim();
         }
 
         /**
@@ -742,9 +831,10 @@
                 const voices = window.speechSynthesis.getVoices();
                 const heVoice = voices.find(v => v.lang && v.lang.startsWith('he'));
                 if (heVoice) utter.voice = heVoice;
+                utter.onend = resumeVoiceInput;
                 window.speechSynthesis.speak(utter);
             } catch (e) {
-                // Fail silently if speech synthesis is blocked
+                showToast('לא ניתן להשמיע קול בדפדפן הזה');
             }
         }
 
@@ -790,6 +880,11 @@
         async function askTeamAI(userMessage, forceAgentId = null) {
             const cleanMsg = (userMessage || '').trim();
             if (!cleanMsg || isAiBusy) return;
+            if (!sessionStorage.getItem('gemini-api-key')) {
+                openAIKeyModal();
+                showToast('כדי לדבר עם ה-AI, צריך להגדיר מפתח Gemini');
+                return;
+            }
 
             isAiBusy = true;
             aiStatusBadge.classList.remove('hidden');
@@ -817,13 +912,16 @@
                 displayLiveCaption(chosenAgentId, reply);
                 speakHebrew(reply);
             } catch (err) {
-                const fallback = "יש לי תקלה רגעית בחיבור ל-AI, נסה לשאול שוב בעוד שנייה.";
+                const fallback = "לא הצלחתי להתחבר כרגע. בדוק את מפתח Gemini ואת החיבור לאינטרנט ונסה שוב.";
                 displayLiveCaption(chosenAgentId, fallback);
-                showToast('שגיאה בחיבור ל-Gemini API');
+                showToast('החיבור ל-AI נכשל; בדוק את המפתח והחיבור');
             } finally {
                 isAiBusy = false;
                 aiStatusBadge.classList.add('hidden');
                 aiStatusBadge.classList.remove('flex');
+                if (!isSpeakerOn || !('speechSynthesis' in window) || !window.speechSynthesis.speaking) {
+                    resumeVoiceInput();
+                }
             }
         }
 
@@ -848,6 +946,11 @@
             e.preventDefault();
             const msg = aiPromptInput.value.trim();
             if (!msg) return;
+            if (!sessionStorage.getItem('gemini-api-key')) {
+                openAIKeyModal();
+                showToast('כדי לדבר עם ה-AI, צריך להגדיר מפתח Gemini');
+                return;
+            }
             aiPromptInput.value = '';
             askTeamAI(msg);
         });
@@ -919,6 +1022,7 @@
             rec.lang = 'he-IL';
             rec.interimResults = false;
             rec.maxAlternatives = 1;
+            rec.continuous = false;
 
             rec.onstart = () => {
                 isListening = true;
@@ -930,15 +1034,21 @@
             rec.onresult = (event) => {
                 const transcript = event.results[0][0].transcript;
                 if (transcript) {
-                    showToast(`אמרת: "${transcript}"`);
+                    recognition.stop();
                     askTeamAI(transcript);
                 }
             };
 
-            rec.onerror = () => {
+            rec.onerror = (event) => {
                 isListening = false;
                 btnMic.classList.remove('bg-[#1a73e8]', 'animate-pulse');
                 btnMic.classList.add(isMicMuted ? 'bg-[#ea4335]' : 'bg-[#2d2e30]');
+                if (event.error === 'not-allowed') {
+                    voiceModeOn = false;
+                    showToast('צריך לאשר גישה למיקרופון בדפדפן');
+                } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                    showToast('זיהוי הדיבור נכשל; אפשר להקליד במקום');
+                }
             };
 
             rec.onend = () => {
@@ -950,41 +1060,39 @@
             return rec;
         }
 
+        function resumeVoiceInput() {
+            if (!voiceModeOn || isAiBusy || !recognition || isListening || callEndedOverlay.classList.contains('hidden') === false) return;
+            setTimeout(() => {
+                if (!voiceModeOn || isAiBusy || isListening) return;
+                try {
+                    recognition.start();
+                } catch (error) {
+                    showToast('לא ניתן להפעיל שוב את המיקרופון');
+                }
+            }, 350);
+        }
+
         btnMic.addEventListener('click', () => {
             if (!recognition) {
                 recognition = initSpeechRecognition();
             }
 
-            if (recognition) {
-                if (isListening) {
-                    recognition.stop();
-                } else {
-                    isMicMuted = false;
-                    iconMicOn.classList.remove('hidden');
-                    iconMicOff.classList.add('hidden');
-                    try {
-                        recognition.start();
-                    } catch (e) {
-                        showToast('לא ניתן להפעיל מיקרופון כרגע');
-                    }
-                }
+            if (!recognition) {
+                showToast('הדפדפן לא תומך בזיהוי דיבור; אפשר להקליד בשורת השיחה');
                 return;
             }
 
-            // Fallback mute toggle if browser has no SpeechRecognition
-            isMicMuted = !isMicMuted;
-            if (isMicMuted) {
-                btnMic.classList.remove('bg-[#2d2e30]', 'text-white');
-                btnMic.classList.add('bg-[#ea4335]', 'text-white');
-                iconMicOn.classList.add('hidden');
-                iconMicOff.classList.remove('hidden');
-                showToast('המיקרופון הושתק');
+            voiceModeOn = !voiceModeOn;
+            isMicMuted = !voiceModeOn;
+            iconMicOn.classList.toggle('hidden', isMicMuted);
+            iconMicOff.classList.toggle('hidden', !isMicMuted);
+            if (voiceModeOn) {
+                resumeVoiceInput();
+                showToast('מקשיב לך. דבר בעברית; לחץ שוב לעצירה');
             } else {
-                btnMic.classList.add('bg-[#2d2e30]', 'text-white');
-                btnMic.classList.remove('bg-[#ea4335]');
-                iconMicOn.classList.remove('hidden');
-                iconMicOff.classList.add('hidden');
-                showToast('המיקרופון פעיל');
+                if (isListening) recognition.stop();
+                window.speechSynthesis?.cancel();
+                showToast('ההאזנה הופסקה');
             }
         });
 
@@ -1002,12 +1110,36 @@
             iconSpeakerOff.classList.toggle('hidden', isSpeakerOn);
             showToast(isSpeakerOn ? 'רמקול והקראת AI פעילים' : 'רמקול מושתק');
         });
-                currentStream = stream;
-                userWebcam.srcObject = stream;
-                userWebcam.classList.remove('hidden');
-                userPlaceholder.classList.add('hidden');
-                isCameraOn = true;
-                updateCamButtonUI();
+
+        btnCamera.addEventListener('click', () => {
+            if (isCameraOn) stopWebcam();
+            else startWebcam();
+        });
+
+        document.getElementById('btn-flip-camera').addEventListener('click', () => {
+            facingMode = facingMode === 'user' ? 'environment' : 'user';
+            if (isCameraOn) startWebcam();
+            else showToast(`המצלמה תיפתח במצב ${facingMode === 'user' ? 'קדמי' : 'אחורי'}`);
+        });
+
+        document.getElementById('btn-ai-settings').addEventListener('click', openAIKeyModal);
+        document.getElementById('ai-key-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const key = aiKeyInput.value.trim();
+            if (!key) {
+                sessionStorage.removeItem('gemini-api-key');
+                showToast('לא הוגדר מפתח Gemini');
+                return;
+            }
+            sessionStorage.setItem('gemini-api-key', key);
+            aiKeyModal.classList.add('hidden');
+            showToast('מפתח Gemini נשמר בלשונית הזו');
+            resumeVoiceInput();
+        });
+        document.getElementById('ai-key-cancel').addEventListener('click', () => {
+            aiKeyModal.classList.add('hidden');
+        });
+
         // Toggle Auto-Conversation AI Discussion
         document.getElementById('toggle-auto-sim').addEventListener('click', () => {
             isAutoSimOn = !isAutoSimOn;
@@ -1037,50 +1169,6 @@
             conversationHistory = [];
             moreMenu.classList.add('hidden');
             showToast('היסטוריית השיחה נוקתה');
-        });
-
-        // Camera Flip button
-        document.getElementById('btn-flip-camera').addEventListener('click', () => {
-            facingMode = (facingMode === 'user') ? 'environment' : 'user';
-            if (isCameraOn) {
-                startWebcam();
-            } else {
-                showToast('המצלמה תיפתח במצב ' + (facingMode === 'user' ? 'קדמי' : 'אחורי'));
-            }
-        });
-
-        // Microphone Toggle
-        const btnMic = document.getElementById('btn-mic');
-        const iconMicOn = document.getElementById('icon-mic-on');
-        const iconMicOff = document.getElementById('icon-mic-off');
-
-        btnMic.addEventListener('click', () => {
-            isMicMuted = !isMicMuted;
-            if (isMicMuted) {
-                btnMic.classList.remove('bg-[#2d2e30]', 'text-white');
-                btnMic.classList.add('bg-[#ea4335]', 'text-white');
-                iconMicOn.classList.add('hidden');
-                iconMicOff.classList.remove('hidden');
-                showToast('המיקרופון הושתק');
-            } else {
-                btnMic.classList.add('bg-[#2d2e30]', 'text-white');
-                btnMic.classList.remove('bg-[#ea4335]');
-                iconMicOn.classList.remove('hidden');
-                iconMicOff.classList.add('hidden');
-                showToast('המיקרופון פעיל');
-            }
-        });
-
-        // Speaker Toggle
-        const btnSpeaker = document.getElementById('btn-speaker');
-        const iconSpeakerOn = document.getElementById('icon-speaker-on');
-        const iconSpeakerOff = document.getElementById('icon-speaker-off');
-
-        btnSpeaker.addEventListener('click', () => {
-            isSpeakerOn = !isSpeakerOn;
-            iconSpeakerOn.classList.toggle('hidden', !isSpeakerOn);
-            iconSpeakerOff.classList.toggle('hidden', isSpeakerOn);
-            showToast(isSpeakerOn ? 'רמקול פעיל' : 'רמקול מושתק');
         });
 
         // Emoji Reaction Picker
@@ -1113,28 +1201,6 @@
             e.stopPropagation();
             emojiPicker.classList.add('hidden');
             moreMenu.classList.toggle('hidden');
-        });
-
-        // Toggle Auto-Conversation Simulation
-        document.getElementById('toggle-auto-sim').addEventListener('click', () => {
-            isAutoSimOn = !isAutoSimOn;
-            if (isAutoSimOn) {
-                autoSimIndicator.classList.remove('bg-gray-500');
-                autoSimIndicator.classList.add('bg-emerald-400');
-                showToast('סימולציית שיחה הופעלה');
-                const order = ['email', 'researcher', 'strategist', 'editor'];
-                let step = order.indexOf(activeAgentId);
-                autoSimInterval = setInterval(() => {
-                    step = (step + 1) % order.length;
-                    setActiveAgent(order[step], true);
-                }, 3800);
-            } else {
-                autoSimIndicator.classList.add('bg-gray-500');
-                autoSimIndicator.classList.remove('bg-emerald-400');
-                clearInterval(autoSimInterval);
-                showToast('סימולציית שיחה הופסקה');
-            }
-            moreMenu.classList.add('hidden');
         });
 
         // Reset Timer
@@ -1183,6 +1249,11 @@
         document.getElementById('btn-hangup').addEventListener('click', () => {
             clearInterval(timerInterval);
             clearInterval(autoSimInterval);
+            voiceModeOn = false;
+            isMicMuted = true;
+            if (isListening) recognition.stop();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            if (isCameraOn) stopWebcam();
             endedTimerEl.textContent = formatTime(callSeconds);
             callEndedOverlay.classList.remove('hidden');
         });
@@ -1190,6 +1261,7 @@
         document.getElementById('btn-rejoin').addEventListener('click', () => {
             callEndedOverlay.classList.add('hidden');
             startTimer();
+            isMicMuted = false;
             if (isAutoSimOn) {
                 const order = ['email', 'researcher', 'strategist', 'editor'];
                 let step = order.indexOf(activeAgentId);
