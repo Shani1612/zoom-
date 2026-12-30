@@ -174,18 +174,94 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+
+        @media (min-width: 900px) {
+            body {
+                padding: 18px;
+            }
+
+            #app-shell {
+                width: min(1440px, 100%);
+                max-width: none;
+                height: calc(100dvh - 36px);
+                border: 1px solid #2a2b2d;
+                border-radius: 28px;
+                box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+                display: grid;
+                grid-template-rows: auto auto minmax(0, 1fr) auto;
+            }
+
+            #call-status {
+                grid-row: 1;
+            }
+
+            #app-shell > header {
+                grid-row: 2;
+            }
+
+            #app-shell > main {
+                grid-row: 3;
+                min-height: 0;
+                display: grid;
+                grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.9fr);
+                grid-template-rows: minmax(0, 1fr) auto auto;
+                gap: 14px 20px;
+                padding: 14px 24px;
+            }
+
+            #user-tile {
+                grid-column: 1;
+                grid-row: 1 / 4;
+                height: auto;
+                min-height: 0;
+            }
+
+            #agents-grid {
+                grid-column: 2;
+                grid-row: 1;
+                min-height: 0;
+                gap: 12px;
+            }
+
+            #caption-panel {
+                grid-column: 2;
+                grid-row: 2;
+                min-height: 78px;
+            }
+
+            #ai-input-form {
+                grid-column: 2;
+                grid-row: 3;
+            }
+
+            #app-shell > footer {
+                grid-row: 4;
+                width: min(760px, 100%);
+                justify-self: center;
+                padding: 10px 24px 18px;
+                gap: 16px;
+            }
+        }
+
+        @media (min-width: 1200px) {
+            #app-shell > main {
+                grid-template-columns: minmax(0, 1.45fr) minmax(420px, 0.85fr);
+                gap: 18px 28px;
+                padding: 18px 40px;
+            }
+        }
     </style>
 </head>
 <body class="flex items-center justify-center min-h-screen w-full bg-[#09090b]">
 
-    <!-- Mobile App Viewport Container (Full-screen on mobile, sleek phone frame on desktop) -->
+    <!-- App viewport: compact on mobile, wide meeting layout on desktop -->
     <div id="app-shell" class="relative w-full h-[100dvh] sm:h-[850px] sm:max-w-[430px] bg-[#131314] sm:rounded-[38px] sm:border sm:border-[#2a2b2d] sm:shadow-2xl flex flex-col justify-between overflow-hidden">
 
         <!-- Floating Reactions Overlay Layer -->
         <div id="reactions-layer" class="absolute inset-0 pointer-events-none z-40 overflow-hidden"></div>
 
         <!-- Subtle Call Timer Pill (Top-Left visually like the screenshot) -->
-        <div class="w-full px-3 pt-2 pb-1 flex items-center justify-between" dir="ltr">
+        <div id="call-status" class="w-full px-3 pt-2 pb-1 flex items-center justify-between" dir="ltr">
             <div class="flex items-center gap-2 pl-2">
                 <span id="call-timer" class="text-[13px] font-semibold tracking-wide text-white/95 tabular-nums">0:00</span>
             </div>
@@ -266,7 +342,7 @@
             </div>
 
             <!-- 2x2 Grid of Claude Agent Tiles (Forced LTR so Top-Left/Top-Right match screenshot exactly) -->
-            <div class="flex-1 grid grid-cols-2 grid-rows-2 gap-2" dir="ltr">
+            <div id="agents-grid" class="flex-1 grid grid-cols-2 grid-rows-2 gap-2" dir="ltr">
 
                 <!-- Top-Left: חוקרת Claude -->
                 <div class="agent-tile relative rounded-2xl bg-[#2d2e30] border-2 border-transparent flex flex-col items-center justify-center p-2 cursor-pointer transition-all duration-200 active:scale-[0.98]"
@@ -436,7 +512,7 @@
             </div>
 
             <!-- Live Captions Strip (Right-aligned Hebrew, RTL) -->
-            <div class="w-full min-h-[68px] px-2 pt-2 pb-1 flex flex-col items-start justify-start bg-[#000000]/40 rounded-xl" dir="rtl">
+            <div id="caption-panel" class="w-full min-h-[68px] px-2 pt-2 pb-1 flex flex-col items-start justify-start bg-[#000000]/40 rounded-xl" dir="rtl">
                 <!-- Line 1: tiny Claude logo circle + speaker name -->
                 <div class="flex items-center justify-between w-full mb-1">
                     <div class="flex items-center gap-1.5">
@@ -578,11 +654,11 @@
         <!-- Edit Name Modal (Replaces alert/prompt) -->
         <div id="name-modal" class="hidden absolute inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-5" dir="rtl">
             <div class="w-full max-w-xs bg-[#28292c] border border-white/10 rounded-3xl p-5 shadow-2xl">
-                <h3 class="text-white font-semibold text-lg mb-3">עריכת שם תצוגה</h3>
-                <input id="name-input" type="text" maxlength="20" class="w-full bg-[#1a1b1d] border border-white/15 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-[#e8d474] mb-4" placeholder="הכנס שם...">
+                <h3 id="name-modal-title" class="text-white font-semibold text-lg mb-3">עריכת שם תצוגה</h3>
+                <input id="name-input" type="text" maxlength="20" autocomplete="name" class="w-full bg-[#1a1b1d] border border-white/15 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-[#e8d474] mb-4" placeholder="הכנס שם...">
                 <div class="flex items-center gap-2">
-                    <button id="name-save" class="flex-1 bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium text-sm py-2.5 rounded-xl transition">שמור</button>
-                    <button id="name-cancel" class="flex-1 bg-[#3c4043] hover:bg-[#4b4f53] text-white font-medium text-sm py-2.5 rounded-xl transition">ביטול</button>
+                    <button id="name-save" type="button" class="flex-1 bg-[#1a73e8] hover:bg-[#1557b0] text-white font-medium text-sm py-2.5 rounded-xl transition">שמור</button>
+                    <button id="name-cancel" type="button" class="flex-1 bg-[#3c4043] hover:bg-[#4b4f53] text-white font-medium text-sm py-2.5 rounded-xl transition">ביטול</button>
                 </div>
             </div>
         </div>
@@ -606,10 +682,10 @@
                     <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/>
                 </svg>
             </div>
-            <h2 class="text-2xl font-bold text-white mb-2">יצאת מישיבת הצוות</h2>
-            <p class="text-sm text-white/60 mb-8">משך השיחה: <span id="ended-timer" class="text-white/90 font-medium">0:00</span></p>
+            <h2 class="text-2xl font-bold text-white mb-2">המשחק נעצר</h2>
+            <p class="text-sm text-white/60 mb-8">משך המשחק: <span id="ended-timer" class="text-white/90 font-medium">0:00</span></p>
             <button id="btn-rejoin" class="px-8 py-3.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] active:scale-95 transition text-white font-semibold text-base shadow-lg">
-                חזור לשיחה
+                היכנס שוב למשחק
             </button>
         </div>
 
@@ -674,7 +750,10 @@
         let isTeamMode = true; // true = AI selects best agent(s) automatically
         let conversationHistory = [];
         let isAiBusy = false;
+        let currentAIController = null;
         let callSeconds = 0;
+        let isCallActive = false;
+        let isInitialNameSetup = false;
         let timerInterval = null;
         let autoSimInterval = null;
         let isAutoSimOn = false;
@@ -790,7 +869,7 @@
         /**
          * Send the conversation to Gemini using the key stored for this tab.
          */
-        async function callGeminiAPI(prompt, systemInstruction) {
+        async function callGeminiAPI(prompt, systemInstruction, signal) {
             const apiKey = sessionStorage.getItem('gemini-api-key');
             if (!apiKey) throw new Error('Gemini API key is not configured');
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -808,7 +887,8 @@
             const response = await fetch(apiUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                signal
             });
             if (!response.ok) throw new Error(`Gemini API request failed (${response.status})`);
             const result = await response.json();
@@ -879,7 +959,7 @@
          */
         async function askTeamAI(userMessage, forceAgentId = null) {
             const cleanMsg = (userMessage || '').trim();
-            if (!cleanMsg || isAiBusy) return;
+            if (!isCallActive || !cleanMsg || isAiBusy) return;
             if (!sessionStorage.getItem('gemini-api-key')) {
                 openAIKeyModal();
                 showToast('כדי לדבר עם ה-AI, צריך להגדיר מפתח Gemini');
@@ -887,6 +967,8 @@
             }
 
             isAiBusy = true;
+            const controller = new AbortController();
+            currentAIController = controller;
             aiStatusBadge.classList.remove('hidden');
             aiStatusBadge.classList.add('flex');
 
@@ -904,7 +986,7 @@
 ללא כוכביות, ללא תבליטים וללא אימוג'ים מיותרים.`;
 
             try {
-                const reply = await callGeminiAPI(`${userName} אומר: ${cleanMsg}`, sysPrompt);
+                const reply = await callGeminiAPI(`${userName} אומר: ${cleanMsg}`, sysPrompt, controller.signal);
 
                 conversationHistory.push({ role: "user", parts: [{ text: `${userName}: ${cleanMsg}` }] });
                 conversationHistory.push({ role: "model", parts: [{ text: `${agent.role}: ${reply}` }] });
@@ -912,15 +994,19 @@
                 displayLiveCaption(chosenAgentId, reply);
                 speakHebrew(reply);
             } catch (err) {
+                if (!isCallActive || err.name === 'AbortError') return;
                 const fallback = "לא הצלחתי להתחבר כרגע. בדוק את מפתח Gemini ואת החיבור לאינטרנט ונסה שוב.";
                 displayLiveCaption(chosenAgentId, fallback);
                 showToast('החיבור ל-AI נכשל; בדוק את המפתח והחיבור');
             } finally {
-                isAiBusy = false;
-                aiStatusBadge.classList.add('hidden');
-                aiStatusBadge.classList.remove('flex');
-                if (!isSpeakerOn || !('speechSynthesis' in window) || !window.speechSynthesis.speaking) {
-                    resumeVoiceInput();
+                if (currentAIController === controller) {
+                    currentAIController = null;
+                    isAiBusy = false;
+                    aiStatusBadge.classList.add('hidden');
+                    aiStatusBadge.classList.remove('flex');
+                    if (isCallActive && (!isSpeakerOn || !('speechSynthesis' in window) || !window.speechSynthesis.speaking)) {
+                        resumeVoiceInput();
+                    }
                 }
             }
         }
@@ -1061,9 +1147,9 @@
         }
 
         function resumeVoiceInput() {
-            if (!voiceModeOn || isAiBusy || !recognition || isListening || callEndedOverlay.classList.contains('hidden') === false) return;
+            if (!isCallActive || !voiceModeOn || isAiBusy || !recognition || isListening || callEndedOverlay.classList.contains('hidden') === false) return;
             setTimeout(() => {
-                if (!voiceModeOn || isAiBusy || isListening) return;
+                if (!isCallActive || !voiceModeOn || isAiBusy || isListening) return;
                 try {
                     recognition.start();
                 } catch (error) {
@@ -1217,51 +1303,90 @@
             moreMenu.classList.add('hidden');
         });
 
-        // Edit User Name Modal ("ליאור")
+        // Name entry and editing
         const nameModal = document.getElementById('name-modal');
         const nameInput = document.getElementById('name-input');
         const userNameText = document.getElementById('user-name-text');
+        const nameModalTitle = document.getElementById('name-modal-title');
+        const nameSaveButton = document.getElementById('name-save');
+        const nameCancelButton = document.getElementById('name-cancel');
 
-        function openNameModal() {
-            nameInput.value = userNameText.textContent;
+        function openNameModal(isInitialSetup = false) {
+            isInitialNameSetup = isInitialSetup;
+            nameInput.value = isInitialSetup ? '' : userNameText.textContent;
+            nameModalTitle.textContent = isInitialSetup ? 'איך לקרוא לך?' : 'עריכת שם תצוגה';
+            nameSaveButton.textContent = isInitialSetup ? 'התחל לשחק' : 'שמור';
+            nameCancelButton.textContent = isInitialSetup ? 'כניסה כאורח' : 'ביטול';
             nameModal.classList.remove('hidden');
             moreMenu.classList.add('hidden');
             setTimeout(() => nameInput.focus(), 80);
         }
 
-        document.getElementById('user-name-badge').addEventListener('click', openNameModal);
-        document.getElementById('btn-rename-from-menu').addEventListener('click', openNameModal);
+        document.getElementById('user-name-badge').addEventListener('click', () => openNameModal());
+        document.getElementById('btn-rename-from-menu').addEventListener('click', () => openNameModal());
 
-        document.getElementById('name-cancel').addEventListener('click', () => {
+        nameCancelButton.addEventListener('click', () => {
+            if (isInitialNameSetup) {
+                userNameText.textContent = 'אורח';
+                isInitialNameSetup = false;
+                isCallActive = true;
+                startTimer();
+            }
             nameModal.classList.add('hidden');
         });
 
-        document.getElementById('name-save').addEventListener('click', () => {
+        nameSaveButton.addEventListener('click', () => {
             const val = nameInput.value.trim();
+            if (isInitialNameSetup && !val) {
+                showToast('כתוב את השם שלך כדי להתחיל');
+                nameInput.focus();
+                return;
+            }
             if (val) {
                 userNameText.textContent = val;
+                localStorage.setItem('game-user-name', val);
+            }
+            if (isInitialNameSetup) {
+                isInitialNameSetup = false;
+                isCallActive = true;
+                startTimer();
             }
             nameModal.classList.add('hidden');
+        });
+
+        nameInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') nameSaveButton.click();
         });
 
         // Hang-Up & Rejoin
         const callEndedOverlay = document.getElementById('call-ended-overlay');
         document.getElementById('btn-hangup').addEventListener('click', () => {
+            isCallActive = false;
             clearInterval(timerInterval);
             clearInterval(autoSimInterval);
+            currentAIController?.abort();
+            currentAIController = null;
+            isAiBusy = false;
+            aiStatusBadge.classList.add('hidden');
+            aiStatusBadge.classList.remove('flex');
             voiceModeOn = false;
             isMicMuted = true;
             if (isListening) recognition.stop();
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             if (isCameraOn) stopWebcam();
+            btnMic.classList.remove('bg-[#1a73e8]', 'animate-pulse', 'bg-[#2d2e30]');
+            btnMic.classList.add('bg-[#ea4335]');
+            iconMicOn.classList.add('hidden');
+            iconMicOff.classList.remove('hidden');
             endedTimerEl.textContent = formatTime(callSeconds);
             callEndedOverlay.classList.remove('hidden');
         });
 
         document.getElementById('btn-rejoin').addEventListener('click', () => {
             callEndedOverlay.classList.add('hidden');
+            isCallActive = true;
             startTimer();
-            isMicMuted = false;
+            isMicMuted = true;
             if (isAutoSimOn) {
                 const order = ['email', 'researcher', 'strategist', 'editor'];
                 let step = order.indexOf(activeAgentId);
@@ -1270,11 +1395,19 @@
                     setActiveAgent(order[step], true);
                 }, 3800);
             }
+            showToast('חזרת למשחק. לחץ על המיקרופון כדי לדבר');
         });
 
-        // Initialize timer on load
+        // Ask for a display name before the first game session.
         window.addEventListener('load', () => {
-            startTimer();
+            const savedName = localStorage.getItem('game-user-name');
+            if (savedName) {
+                userNameText.textContent = savedName;
+                isCallActive = true;
+                startTimer();
+            } else {
+                openNameModal(true);
+            }
         });
     </script>
 </body>
